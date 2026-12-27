@@ -169,6 +169,15 @@ It shows up under **Requests** a moment later, with its cost.
 
 [`compose.prod.yaml`](compose.prod.yaml) runs the same stack behind Traefik with TLS, on one domain for console and gateway. The [deployment guide](docs/DEPLOYMENT.md) covers the setup, other reverse proxies, several replicas and the [upgrade from 0.x](docs/DEPLOYMENT.md#upgrading-to-v1).
 
+### Images
+
+Every release since 1.0.0 is published to two registries, with the same tags and digests:
+
+| Part    | GitHub (used by the compose files) | Docker Hub                                                                  |
+| ------- | ---------------------------------- | --------------------------------------------------------------------------- |
+| Console | `ghcr.io/p-arndt/uprox`            | [`padi2312/uprox`](https://hub.docker.com/r/padi2312/uprox)                 |
+| Gateway | `ghcr.io/p-arndt/uprox-gateway`    | [`padi2312/uprox-gateway`](https://hub.docker.com/r/padi2312/uprox-gateway) |
+
 ## Connect your tools
 
 <details>
