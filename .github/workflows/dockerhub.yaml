@@ -1,0 +1,66 @@
+name: Mirror to Docker Hub
+
+# Copies the released images from GHCR to Docker Hub, byte for byte: both
+# registries serve the same digests, and nothing is built twice.
+#
+# Needs the repository variable DOCKERHUB_USERNAME (the namespace, too) and the
+# secret DOCKERHUB_TOKEN (an access token with read and write). Without the
+# variable the job is skipped, so forks can release without a Docker Hub account.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: false
+  # For a version that is already on GHCR.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version, for example 1.0.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Mirror
+    if: vars.DOCKERHUB_USERNAME != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Copy images
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          SOURCE: ghcr.io/${{ github.repository_owner }}
+          TARGET: docker.io/${{ vars.DOCKERHUB_USERNAME }}
+        run: |
+          set -euo pipefail
+          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}'; }
+
+          for image in uprox-gateway uprox; do
+            released=$(digest "$SOURCE/$image:$VERSION")
+            tags=(--tag "$TARGET/$image:$VERSION")
+            # GHCR decides which version the moving tags belong to. A pre-release
+            # or an older version therefore never takes them over.
+            for tag in "${VERSION%.*}" latest; do
+              if [ "$(digest "$SOURCE/$image:$tag" 2>/dev/null || true)" = "$released" ]; then
+                tags+=(--tag "$TARGET/$image:$tag")
+              fi
+            done
+            docker buildx imagetools create "${tags[@]}" "$SOURCE/$image@$released"
+          done

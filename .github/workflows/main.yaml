@@ -56,3 +56,12 @@ jobs:
       cache: registry
       verify-tag: true
       changelog: stamp
+
+  # Last, so that a problem at Docker Hub cannot hold up the release itself.
+  dockerhub:
+    needs: release
+    uses: ./.github/workflows/dockerhub.yaml
+    with:
+      version: ${{ needs.release.outputs.version }}
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
